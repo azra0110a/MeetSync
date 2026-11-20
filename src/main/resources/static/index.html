@@ -2,69 +2,108 @@
 <html lang="az">
 <head>
     <meta charset="UTF-8">
-    <title>MeetSync - Sosial Görüş</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeetSync - Social Coordination</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #121212; color: #fff; padding: 20px; }
-        .container { max-width: 600px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 8px; }
-        input, button { width: 100%; padding: 10px; margin: 5px 0; background: #2d2d2d; color: #fff; border: 1px solid #444; }
-        button { background: #b91c1c; cursor: pointer; font-weight: bold; }
-        button:hover { background: #dc2626; }
-        ul { list-style: none; padding: 0; }
-        li { background: #2a2a2a; padding: 10px; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        p {
+            color: #7f8c8d;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+        .btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            width: 100%;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 15px;
+            transition: background 0.3s;
+        }
+        .btn:hover {
+            background-color: #2980b9;
+        }
+        .input-field {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #bdc3c7;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
     </style>
 </head>
 <body>
+
 <div class="container">
-    <h2>MeetSync - Tədbir İdarəetməsi</h2>
-    <input type="text" id="title" placeholder="Tədbir Adı">
-    <input type="text" id="eventCode" placeholder="Kod (məs: MS-2026)">
-    <input type="text" id="description" placeholder="Açıqlama">
-    <input type="text" id="locationName" placeholder="Məkan">
-    <input type="datetime-local" id="eventDate">
-    <button onclick="createEvent()">Tədbir Yarat</button>
+    <h1>MeetSync</h1>
+    <p>Dostlarınla görüşləri planlaşdır və anında əlaqə saxla</p>
 
-    <h3>Aktiv Tədbirlər</h3>
-    <ul id="eventList"></ul>
+    <input type="text" id="eventTitle" class="input-field" placeholder="Tədbirin adı (Məsələn: Kafe görüşü)">
+    <button class="btn" onclick="createEvent()">Tədbir Yarat</button>
+
+    <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+
+    <input type="text" id="inviteCode" class="input-field" placeholder="Dəvət kodu (Məsələn: ABC123)">
+    <button class="btn" style="background-color: #2ecc71;" onclick="joinEvent()">Tədbirə Qoşul</button>
 </div>
-
 <script>
-    const API_URL = '/api/events';
-
-    async function fetchEvents() {
-        const res = await fetch(API_URL);
-        const events = await res.json();
-        const list = document.getElementById('eventList');
-        list.innerHTML = '';
-        events.forEach(e => {
-            list.innerHTML += `<li>
-                <span><b>${e.title}</b> (${e.eventCode}) - ${e.locationName}</span>
-                <button onclick="deleteEvent(${e.id})" style="width: auto; padding: 5px 10px;">Sil</button>
-            </li>`;
-        });
-    }
-
     async function createEvent() {
-        const event = {
-            title: document.getElementById('title').value,
-            eventCode: document.getElementById('eventCode').value,
-            description: document.getElementById('description').value,
-            locationName: document.getElementById('locationName').value,
-            eventDate: document.getElementById('eventDate').value
-        };
-        await fetch(API_URL, {
+        const title = document.getElementById('eventTitle').value;
+        if (!title) {
+            alert('Zəhmət olmasa tədbir adını daxil edin!');
+            return;
+        }
+        const res = await fetch('/api/events/create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(event)
+            body: JSON.stringify({ title: title })
         });
-        fetchEvents();
+        const data = await res.json();
+        alert(data.message + '\nTədbir: ' + data.title + '\nDəvət kodun: ' + data.inviteCode);
     }
 
-    async function deleteEvent(id) {
-        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
-        fetchEvents();
+    async function joinEvent() {
+        const code = document.getElementById('inviteCode').value;
+        if (!code) {
+            alert('Zəhmət olmasa dəvət kodunu daxil edin!');
+            return;
+        }
+        const res = await fetch('/api/events/join/' + code);
+        const data = await res.json();
+        if (data.status === 'success') {
+            alert('Tədbirə qoşuldunuz: ' + data.title);
+        } else {
+            alert(data.message);
+        }
     }
-
-    fetchEvents();
 </script>
+
 </body>
-</html>>
+</html>
