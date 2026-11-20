@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <title>MeetSync - Sosial Görüş</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #121212; color: #fff; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 8px; }
+        input, button { width: 100%; padding: 10px; margin: 5px 0; background: #2d2d2d; color: #fff; border: 1px solid #444; }
+        button { background: #b91c1c; cursor: pointer; font-weight: bold; }
+        button:hover { background: #dc2626; }
+        ul { list-style: none; padding: 0; }
+        li { background: #2a2a2a; padding: 10px; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>MeetSync - Tədbir İdarəetməsi</h2>
+    <input type="text" id="title" placeholder="Tədbir Adı">
+    <input type="text" id="eventCode" placeholder="Kod (məs: MS-2026)">
+    <input type="text" id="description" placeholder="Açıqlama">
+    <input type="text" id="locationName" placeholder="Məkan">
+    <input type="datetime-local" id="eventDate">
+    <button onclick="createEvent()">Tədbir Yarat</button>
+
+    <h3>Aktiv Tədbirlər</h3>
+    <ul id="eventList"></ul>
+</div>
+
+<script>
+    const API_URL = '/api/events';
+
+    async function fetchEvents() {
+        const res = await fetch(API_URL);
+        const events = await res.json();
+        const list = document.getElementById('eventList');
+        list.innerHTML = '';
+        events.forEach(e => {
+            list.innerHTML += `<li>
+                <span><b>${e.title}</b> (${e.eventCode}) - ${e.locationName}</span>
+                <button onclick="deleteEvent(${e.id})" style="width: auto; padding: 5px 10px;">Sil</button>
+            </li>`;
+        });
+    }
+
+    async function createEvent() {
+        const event = {
+            title: document.getElementById('title').value,
+            eventCode: document.getElementById('eventCode').value,
+            description: document.getElementById('description').value,
+            locationName: document.getElementById('locationName').value,
+            eventDate: document.getElementById('eventDate').value
+        };
+        await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(event)
+        });
+        fetchEvents();
+    }
+
+    async function deleteEvent(id) {
+        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        fetchEvents();
+    }
+
+    fetchEvents();
+</script>
+</body>
+</html>>
