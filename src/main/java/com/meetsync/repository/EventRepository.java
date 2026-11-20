@@ -1,9 +1,9 @@
-package com.meetsync.repository;
+package com.example.meetsync.repository;
 
-import com.meetsync.model.Event;
+import com.example.meetsync.model.Event;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import java.util.Optional;
 
-@Repository
 public interface EventRepository extends JpaRepository<Event, Long> {
+    Optional<Event> findByInviteCode(String inviteCode);
 }

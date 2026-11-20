@@ -1,26 +1,25 @@
-package com.meetsync.model;
+package com.example.meetsync.model;
 
 import jakarta.persistence.*;
-import lombok.Data;
-import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "events")
-@Data
 public class Event {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
     private String title;
+    private String inviteCode;
 
-    @Column(unique = true, nullable = false)
-    private String eventCode;
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    private String description;
-    private String locationName;
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
 
-    @Column(nullable = false)
-    private LocalDateTime eventDate;
+    public String getInviteCode() { return inviteCode; }
+    public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
 }
