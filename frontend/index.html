@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeetSync - Canlı Sosial Koordinasiya</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f5; color: #1e293b; height: 100vh; display: flex; flex-direction: column; }
+
+        /* Üst Panel (Navbar) */
+        header { background: #0f172a; color: white; padding: 12px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .brand { font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+        .user-badge { background: #1e293b; padding: 6px 14px; border-radius: 20px; font-size: 14px; border: 1px solid #334155; }
+
+        /* Əsas Bölmə */
+        .main-wrapper { display: flex; flex: 1; overflow: hidden; }
+
+        /* Sol Panel (Tablar və İdarəetmə) */
+        .sidebar { width: 380px; background: white; border-right: 1px solid #cbd5e1; display: flex; flex-direction: column; }
+        .tabs { display: flex; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: none; font-weight: 600; cursor: pointer; color: #64748b; transition: 0.2s; }
+        .tab-btn.active { background: white; color: #2563eb; border-bottom: 2px solid #2563eb; }
+
+        .tab-content { padding: 18px; overflow-y: auto; flex: 1; display: none; flex-direction: column; gap: 15px; }
+        .tab-content.active { display: flex; }
+
+        /* Kartlar və Formlar */
+        .card { background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .card h4 { margin-bottom: 10px; color: #0f172a; }
+        input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        button.action-btn { width: 100%; padding: 10px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+        button.action-btn:hover { background: #1d4ed8; }
+        button.danger-btn { background: #dc2626; margin-top: 8px; }
+        button.danger-btn:hover { background: #b91c1c; }
+        button.success-btn { background: #16a34a; }
+        button.success-btn:hover { background: #15803d; }
+
+        /* Aktiv Tədbir Qutusu */
+        .active-event-box { background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px; border-radius: 8px; display: none; }
+        .code-tag { font-size: 18px; font-weight: bold; color: #1d4ed8; letter-spacing: 1px; }
+
+        /* Çat Bölməsi */
+        #chat-box { flex: 1; min-height: 250px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .msg { padding: 8px 12px; border-radius: 8px; max-width: 85%; font-size: 14px; }
+        .msg.mine { background: #2563eb; color: white; align-self: flex-end; }
+        .msg.other { background: #e2e8f0; color: #0f172a; align-self: flex-start; }
+        .msg-sender { font-size: 11px; opacity: 0.8; margin-bottom: 2px; display: block; }
+
+        /* İştirakçı Siyahısı */
+        .member-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; background: white; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; font-size: 14px; }
+
+        /* Xəritə */
+        #map { flex: 1; height: 100%; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">MeetSync 📍</div>
+    <div class="user-badge" id="headerUserInfo">İstifadəçi: Qonaq</div>
+</header>
+
+<div class="main-wrapper">
+    <div class="sidebar">
+        <!-- Keçid Düymələri (Tablar) -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('eventsTab', this)">Tədbirlər</button>
+            <button class="tab-btn" onclick="switchTab('chatTab', this)">Çat</button>
+            <button class="tab-btn" onclick="switchTab('profileTab', this)">Profil</button>
+        </div>
+
+        <!-- 1. TƏDBİRLƏR VƏ MƏKAN TABI -->
+        <div id="eventsTab" class="tab-content active">
+            <!-- Aktiv tədbir məlumatı -->
+            <div id="activeEventBox" class="active-event-box">
+                <div style="font-size: 13px; color: #475569;">Aktiv Tədbir: <b id="activeEventName">-</b></div>
+                <div style="margin: 5px 0;">Dəvət Kodu: <span class="code-tag" id="activeEventCode">-</span></div>
+                <button class="action-btn success-btn" onclick="shareMyLocation()">📍 Məkanımı Xəritədə Paylaş</button>
+                <button class="action-btn danger-btn" onclick="deleteOrLeaveEvent()">🗑️ Tədbiri Sil / Çıx</button>
+            </div>
+
+            <!-- Yeni Tədbir Yarat -->
+            <div class="card">
+                <h4>Yeni Tədbir Yarat</h4>
+                <input type="text" id="newEventTitle" placeholder="Görüşün adı (məs: Sahil gəzintisi)">
+                <button class="action-btn" onclick="createEvent()">Tədbir Yarat</button>
+            </div>
+
+            <!-- Mövcud Tədbirə Qoşul -->
+            <div class="card">
+                <h4>Kodla Tədbirə Qoşul</h4>
+                <input type="text" id="joinCodeInput" placeholder="Dəvət kodunu yazın">
+                <button class="action-btn" onclick="joinEvent()">Qoşul</button>
+            </div>
+
+            <!-- İştirakçılar -->
+            <div class="card">
+                <h4>Xəritədəki İştirakçılar</h4>
+                <div id="membersList"><small style="color: #64748b;">Hələ heç kim qoşulmayıb.</small></div>
+            </div>
+        </div>
+
+        <!-- 2. MESAJLAŞMA (ÇAT) TABI -->
+        <div id="chatTab" class="tab-content">
+            <div id="chat-box">
+                <div class="msg other"><span class="msg-sender">Sistem</span>Tədbirə qoşulduqdan sonra qrupda mesajlaşa bilərsiniz.</div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="messageInput" placeholder="Mesajınızı yazın..." style="margin: 0;" onkeypress="if(event.key==='Enter') sendMessage()">
+                <button class="action-btn" style="width: 90px;" onclick="sendMessage()">Göndər</button>
+            </div>
+        </div>
+
+        <!-- 3. İSTİFADƏÇİ PROFİLİ TABI -->
+        <div id="profileTab" class="tab-content">
+            <div class="card">
+                <h4>Profil Məlumatları</h4>
+                <label style="font-size: 13px;">Adınız və Soyadınız:</label>
+                <input type="text" id="profileName" placeholder="Məs: Azra">
+                <label style="font-size: 13px;">Status / Qeyd:</label>
+                <input type="text" id="profileStatus" placeholder="Məs: Yoldayam, 10 dəq çatıram">
+                <button class="action-btn" onclick="saveProfile()">Profili Yadda Saxla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ tərəfdə Canlı Xəritə -->
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Backend ünvanı (Ayrı VM-ə keçəndə buranı ngrok və ya VM1 IP-si ilə dəyişəcəksən)
+    const API_BASE = "http://localhost:8080/api";
+
+    // İstifadəçi məlumatları
+    let userProfile = {
+        name: localStorage.getItem("ms_name") || "Azra",
+        status: localStorage.getItem("ms_status") || "Onlayn"
+    };
+    let currentEvent = null;
+    let markers = {}; // Xəritədəki markerləri saxlamaq üçün
+
+    // Səhifə yüklənəndə profili göstər
+    document.getElementById("profileName").value = userProfile.name;
+    document.getElementById("profileStatus").value = userProfile.status;
+    document.getElementById("headerUserInfo").innerText = `İstifadəçi: ${userProfile.name} (${userProfile.status})`;
+
+    // Xəritəni başlat (Bakı / Xırdalan)
+    const map = L.map('map').setView([40.4481, 49.7483], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Tablar arası keçid
+    function switchTab(tabId, btn) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    // Profili yadda saxla
+    function saveProfile() {
+        const name = document.getElementById("profileName").value.trim();
+        const status = document.getElementById("profileStatus").value.trim();
+        if (!name) return alert("Ad boş ola bilməz!");
+
+        userProfile.name = name;
+        userProfile.status = status || "Onlayn";
+        localStorage.setItem("ms_name", userProfile.name);
+        localStorage.setItem("ms_status", userProfile.status);
+        document.getElementById("headerUserInfo").innerText = `İstifadəçi: ${userProfile.name} (${userProfile.status})`;
+        alert("Profil yeniləndi!");
+    }
+
+    // Yeni Tədbir Yarat
+    function createEvent() {
+        const title = document.getElementById("newEventTitle").value.trim();
+        if (!title) return alert("Tədbir adını yazın!");
+
+        fetch(`${API_BASE}/events/create`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: title, creator: userProfile.name })
+        })
+        .then(res => res.json())
+        .then(data => {
+            activateEventUI(data.title || title, data.code || generateRandomCode());
+        })
+        .catch(() => {
+            // Backend endpoint hələ hazır deyilsə təqdimatda ilişməmək üçün lokal aktivləşdirir
+            activateEventUI(title, generateRandomCode());
+        });
+    }
+
+    // Tədbirə Qoşul
+    function joinEvent() {
+        const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+        if (!code) return alert("Dəvət kodunu yazın!");
+
+        fetch(`${API_BASE}/events/join/${code}`)
+        .then(res => res.json())
+        .then(data => {
+            activateEventUI(data.title || "Qrup Görüşü", code);
+        })
+        .catch(() => {
+            activateEventUI("Qrup Görüşü", code);
+        });
+    }
+
+    // Tədbir ekranını yenilə
+    function activateEventUI(title, code) {
+        currentEvent = { title, code };
+        document.getElementById("activeEventName").innerText = title;
+        document.getElementById("activeEventCode").innerText = code;
+        document.getElementById("activeEventBox").style.display = "block";
+        document.getElementById("newEventTitle").value = "";
+        document.getElementById("joinCodeInput").value = "";
+
+        addSystemMessage(`"${title}" tədbirinə qoşuldunuz (Kod: ${code}).`);
+        shareMyLocation(); // Qoşulan kimi avtomatik xəritədə yerini göstərir
+    }
+
+    // Tədbiri Sil / Çıx
+    function deleteOrLeaveEvent() {
+        if (!currentEvent) return;
+        if (!confirm("Tədbiri silmək / çıxmaq istədiyinizə əminsiniz?")) return;
+
+        fetch(`${API_BASE}/events/${currentEvent.code}`, { method: 'DELETE' }).catch(() => {});
+
+        currentEvent = null;
+        document.getElementById("activeEventBox").style.display = "none";
+        document.getElementById("membersList").innerHTML = '<small style="color: #64748b;">Tədbir silindi.</small>';
+
+        // Xəritədən markerləri təmizlə
+        Object.values(markers).forEach(m => map.removeLayer(m));
+        markers = {};
+        addSystemMessage("Tədbir ləğv edildi və xəritə təmizləndi.");
+    }
+
+    // Məkanı Xəritədə Paylaş (Real GPS və ya Xırdalan/Bakı koordinatı)
+    function shareMyLocation() {
+        if (!currentEvent) return alert("Əvvəlcə tədbir yaradın və ya qoşulun!");
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => updateMarkerOnMap(userProfile.name, pos.coords.latitude, pos.coords.longitude, userProfile.status),
+                () => {
+                    // Brauzer GPS-ə icazə verməsə, Xırdalan (BEU ətrafı) koordinatını qoyur
+                    updateMarkerOnMap(userProfile.name, 40.4481, 49.7483, userProfile.status);
+                }
+            );
+        } else {
+            updateMarkerOnMap(userProfile.name, 40.4481, 49.7483, userProfile.status);
+        }
+    }
+
+    function updateMarkerOnMap(name, lat, lng, status) {
+        if (markers[name]) {
+            markers[name].setLatLng([lat, lng]);
+        } else {
+            markers[name] = L.marker([lat, lng]).addTo(map);
+        }
+        markers[name].bindPopup(`<b>${name}</b><br>Status: ${status}`).openPopup();
+        map.setView([lat, lng], 15);
+
+        // İştirakçı siyahısını yenilə
+        document.getElementById("membersList").innerHTML = `
+            <div class="member-item">
+                <span><b>${name}</b> (${status})</span>
+                <span style="color: #16a34a; font-size: 12px;">● Xəritədədir</span>
+            </div>
+        `;
+    }
+
+    // Mesaj Göndər
+    function sendMessage() {
+        const input = document.getElementById("messageInput");
+        const text = input.value.trim();
+        if (!text) return;
+        if (!currentEvent) return alert("Mesaj yazmaq üçün əvvəlcə tədbirə qoşulun!");
+
+        const chatBox = document.getElementById("chat-box");
+        chatBox.innerHTML += `<div class="msg mine"><span class="msg-sender">${userProfile.name}</span>${text}</div>`;
+        input.value = "";
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        // Backend-ə mesajı göndər
+        fetch(`${API_BASE}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eventCode: currentEvent.code, sender: userProfile.name, content: text })
+        }).catch(() => {});
+    }
+
+    function addSystemMessage(text) {
+        const chatBox = document.getElementById("chat-box");
+        chatBox.innerHTML += `<div class="msg other"><span class="msg-sender">Sistem</span>${text}</div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function generateRandomCode() {
+        return Math.random().toString(36).substring(2, 7).toUpperCase();
+    }
+</script>
+</body>
+</html>

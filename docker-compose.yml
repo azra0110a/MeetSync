@@ -1,27 +1,27 @@
 version: '3.8'
 
 services:
-  db:
-    image: postgres:15-alpine
-    container_name: postgres_db
-    environment:
-      POSTGRES_DB: meetsync_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  app:
-    build: .
-    container_name: meetsync_app
+  backend:
+    build:
+      context: .
+      dockerfile: DockerFile
+    container_name: meetsync-backend
     ports:
       - "8080:8080"
-    depends_on:
-      - db
     environment:
-      - SPRING.DATASOURCE.URL=jdbc:postgresql://db:5432/meetsync_db
+      # VM 2-nin (PostgreSQL bazası olan VM-in) IP ünvanını bura yazacağıq
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://VM2_IP_UNVANI:5432/meetsync
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+    restart: always
 
-volumes:
-  postgres_data:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: DockerFile
+    container_name: meetsync-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
